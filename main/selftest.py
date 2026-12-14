@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Offline checks for snimirage. Run: python3 selftest.py   (not needed to use the tool; it reads the modules in src/)"""
+"""Offline checks for sni-spoofing-plus. Run: python3 selftest.py   (not needed to use the tool; it reads the modules in src/)"""
 import importlib, os, signal, socket, struct, subprocess, sys, time
 
 source = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src')
 sys.path.insert(0, source)
 for module in ('log', 'net', 'tls', 'quic', 'drop', 'methods.shapes', 'methods.tlstest', 'methods.base', 'methods.plain', 'methods.hide', 'methods.spoof', 'methods.host', 'methods.udp', 'methods', 'args', 'test', 'proxy', 'cli'):
-    globals().update({k: v for k, v in vars(importlib.import_module('snimirage.' + module)).items() if not k.startswith('__')})
+    globals().update({k: v for k, v in vars(importlib.import_module('sni_spoofing_plus.' + module)).items() if not k.startswith('__')})
 
 def quic_open(pkt):
     dcid = pkt[6:14]
@@ -239,7 +239,7 @@ def cmd_selftest(a):
         probe.close()
         srv.accept()[0].close()
         if md5:
-            child = subprocess.Popen([sys.executable, '-m', 'snimirage', 'proxy', '--ip', '127.0.0.1', '--port', str(srv.getsockname()[1]), '--lport', str(lport), '--method', 'noise-ssh', '--drop', 'md5', '--quiet'], cwd=source, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            child = subprocess.Popen([sys.executable, '-m', 'sni_spoofing_plus', 'proxy', '--ip', '127.0.0.1', '--port', str(srv.getsockname()[1]), '--lport', str(lport), '--method', 'noise-ssh', '--drop', 'md5', '--quiet'], cwd=source, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 c = None
                 for k in range(60):
@@ -283,14 +283,14 @@ def cmd_selftest(a):
                     child.wait()
     finally:
         srv.close()
-    built = os.path.join(os.path.dirname(source), 'snimirage')
+    built = os.path.join(os.path.dirname(source), 'sni-spoofing-plus')
     if os.path.exists(built):
         listed = subprocess.run([sys.executable, built, 'list'], capture_output=True, text=True)
-        assert listed.returncode == 0 and all(name in listed.stdout for name in METHODS), 'the built snimirage file is broken or older than src/: run ./build.sh'
-        proxied += ', the built snimirage file lists every method'
+        assert listed.returncode == 0 and all(name in listed.stdout for name in METHODS), 'the built sni-spoofing-plus file is broken or older than src/: run ./build.sh'
+        proxied += ', the built sni-spoofing-plus file lists every method'
         for words in (['proxy', '-h'], ['test', '--help'], ['check', 'a.example', '--ip', '192.0.2.1', '-h']):
             helped = subprocess.run([sys.executable, built] + words, capture_output=True, text=True)
-            assert helped.returncode == 0 and helped.stdout.startswith('NAME\n       snimirage - ') and 'EXIT STATUS' in helped.stdout and not helped.stderr, '-h or --help anywhere must print the help: %s' % ' '.join(words)
+            assert helped.returncode == 0 and helped.stdout.startswith('NAME\n       SNI Spoofing Plus - ') and 'EXIT STATUS' in helped.stdout and not helped.stderr, '-h or --help anywhere must print the help: %s' % ' '.join(words)
         for words in (['list'], ['help'], []):
             with open('/dev/full', 'w') as full:
                 lost = subprocess.run([sys.executable, built] + words, stdout=full, stderr=subprocess.PIPE, text=True)
@@ -298,18 +298,18 @@ def cmd_selftest(a):
         unwritable = subprocess.run([sys.executable, built, 'proxy', '--ip', '127.0.0.1', '--port', '9', '--log', '/dev/full'], capture_output=True, text=True)
         assert unwritable.returncode == 2 and 'cannot write the JSON log' in unwritable.stderr and 'Traceback' not in unwritable.stderr, 'a log that cannot be written must be an ERROR line'
     import base64, json
-    easy = importlib.import_module('snimirage.easy')
+    easy = importlib.import_module('sni_spoofing_plus.easy')
     link = easy.read_link('vless://u@192.0.2.7:8443?security=tls&type=ws&sni=&host=a.example&path=%2Fw#my%20cfg')
-    assert (link.ip, link.port, link.name) == ('192.0.2.7', 8443, 'a.example') and link.local(18443) == 'vless://u@127.0.0.1:18443?security=tls&type=ws&sni=a.example&host=a.example&path=%2Fw#my%20cfg%20%28mirage%29', 'easy vless link: ' + link.local(18443)
+    assert (link.ip, link.port, link.name) == ('192.0.2.7', 8443, 'a.example') and link.local(18443) == 'vless://u@127.0.0.1:18443?security=tls&type=ws&sni=a.example&host=a.example&path=%2Fw#my%20cfg%20%28sni-spoofing-plus%29', 'easy vless link: ' + link.local(18443)
     link = easy.read_link('trojan://p%40ss@192.0.2.7:443?sni=b.example')
-    assert link.name == 'b.example' and link.local(18443) == 'trojan://p%40ss@127.0.0.1:18443?sni=b.example#config%20%28mirage%29', 'easy trojan link: ' + link.local(18443)
+    assert link.name == 'b.example' and link.local(18443) == 'trojan://p%40ss@127.0.0.1:18443?sni=b.example#config%20%28sni-spoofing-plus%29', 'easy trojan link: ' + link.local(18443)
     link = easy.read_link('vless://u@192.0.2.7:443?security=reality&sni=c.example&pbk=K&sid=ab&type=tcp')
     assert 'host=' not in link.local(18443) and 'pbk=K&sid=ab&type=tcp#' in link.local(18443), 'easy reality link: ' + link.local(18443)
     vmess = {'ps': 'home', 'add': '192.0.2.7', 'port': '443', 'id': 'u', 'net': 'ws', 'tls': 'tls', 'sni': 'd.example', 'host': ''}
     out = json.loads(base64.b64decode(easy.read_link('vmess://' + base64.b64encode(json.dumps(vmess).encode()).decode()).local(18443)[len('vmess://'):]))
     assert (out['add'], out['port'], out['sni'], out['host'], out['id']) == ('127.0.0.1', '18443', 'd.example', 'd.example', 'u'), 'easy vmess link'
     for bad in ('ss://x@192.0.2.7:443', 'vless://u@192.0.2.7:443?security=none', 'vless://u@192.0.2.7:443?security=tls', 'vless://u@[2001:db8::1]:443?security=tls&sni=e.example', 'vmess://!!'):
-        refused = subprocess.run([sys.executable, '-m', 'snimirage', 'easy', bad], capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=source))
+        refused = subprocess.run([sys.executable, '-m', 'sni_spoofing_plus', 'easy', bad], capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=source))
         assert refused.returncode == 2 and refused.stderr.startswith('ERROR') and 'Traceback' not in refused.stderr, 'easy must refuse ' + bad
     print('selftest ok: SNI parser, cut points, TLS record split, decoy builders, AES / GCM / QUIC Initial vectors, input checks, argument parser, error wording, elapsed-time and packet-line helpers, request-line rewriter, 10 methods over loopback, %s' % proxied)
 

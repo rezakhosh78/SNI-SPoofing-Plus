@@ -1,11 +1,13 @@
 .DS_Store
 __pycache__/
 *.pyc
-main/snimirage
-main/easy-mirage
+main/sni-spoofing-plus
+main/sni-spoofing-plus-easy
 poc
 moe/prived_poc
 *.log
 .vscode/
 .idea/
 *.swp
+main/rotation.json
+main/outbound.json

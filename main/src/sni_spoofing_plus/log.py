@@ -17,7 +17,7 @@ LABEL_WIDTH = 8
 SCREEN_WIDTH = 110
 MANUAL_WIDTH = 75
 ERROR_INDENT = "       "
-KEPT_TOGETHER = r"\./snimirage .*?(?=\. [A-Z]|\.?$)|\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC|\b[\d.]+ m?s\b"
+KEPT_TOGETHER = r"\./sni-spoofing-plus .*?(?=\. [A-Z]|\.?$)|\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC|\b[\d.]+ m?s\b"
 KEPT_SPACE = "\0"
 ACK_FLAG = "."
 SHOWN_TAGS = ("conn", "flow")

@@ -29,7 +29,10 @@ def output_lost():
         return True
     return False
 
-def run(argv):
+def run(argv, rotation=None):
+    if argv and argv[0] == "rotate":
+        from .rotation import command
+        return command(argv[1:], run)
     if not argv:
         print(SHORT)
         sys.exit(EXIT_BAD_USE)
@@ -38,7 +41,7 @@ def run(argv):
         print(help_text())
         return
     if argv[0] in ("version", "--version", "-V"):
-        print(f"snimirage {VERSION}")
+        print(f"SNI Spoofing Plus {VERSION}")
         return
     if argv[0] == "easy":
         return Easy(argv[1:]).run()
@@ -50,6 +53,8 @@ def run(argv):
     validate(a)
     jlog({"type": "start", "command": a.cmd, "options": {k: v for k, v in vars(a).items() if k != "cmd"}, "uid": os.getuid(), "python": sys.version.split()[0], "kernel": os.uname().release})
     signal.signal(signal.SIGTERM, on_term)
+    if rotation:
+        a.rotation = rotation
     {"test": cmd_test, "proxy": cmd_proxy, "hops": cmd_hops}[a.cmd](a)
 
 def main():
@@ -61,6 +66,8 @@ def main():
     except SystemExit as e:
         status = e.code or EXIT_OK
     except OSError as e:
+        if sys.argv[1:] in (["help"], ["list"], []):
+            sys.exit(EXIT_FAILED)
         if not isinstance(e, BrokenPipeError) and not output_lost():
             die(f"unexpected system error: {explain(e, '')[1]}", "" if settings.verbose else "run again without --quiet to see the last step before it")
         status = EXIT_INTERRUPTED if isinstance(e.__context__, KeyboardInterrupt) else EXIT_FAILED

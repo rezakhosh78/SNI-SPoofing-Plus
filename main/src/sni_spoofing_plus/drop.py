@@ -161,7 +161,7 @@ def discover_ttl(ip, port, sni, white):
     return (ttl, hops, firewall_at, f"server at {hops} hops, {seen}: decoy IP_TTL {ttl} = {hops} - {hops - ttl}")
 
 TCP_MD5SIG = 14
-MD5_KEY = b'snimirage'
+MD5_KEY = b'sni-spoofing-plus'
 MD5_TRIAL_KEY = b'x'
 MD5_KEY_ROOM = 80
 MD5_ADDRESS_PADDING = 120
@@ -331,7 +331,7 @@ def resolve_drop(a, name, udp=False):
     say('HOPS', f"measuring the path to {a.ip}:{a.port}{' over TCP, for the UDP relay' if udp else ''}", always=True)
     ttl, hops, firewall_at, why = discover_ttl(a.ip, a.port, name, None if udp else a.sni)
     if udp and not hops:
-        die(f"cannot measure the hop count: nothing answers on TCP port {a.port} of {a.ip}", "give the decoy TTL yourself with --ttl N (measure it with: snimirage hops --ip IP --port a-TCP-port-that-answers), or use --drop noop")
+        die(f"cannot measure the hop count: nothing answers on TCP port {a.port} of {a.ip}", "give the decoy TTL yourself with --ttl N (measure it with: sni-spoofing-plus hops --ip IP --port a-TCP-port-that-answers), or use --drop noop")
     a.path_ttl, a.path_hops, a.path_firewall, a.ramp = ttl, hops, firewall_at, wanted.ramp
     if wanted.low_band and not ttl:
         die(f"{wanted.option} needs a decoy TTL, and none could be measured: {why}", "give it yourself with --ttl N")
@@ -413,7 +413,7 @@ STAMP_ORIGIN, STAMP_SENT = 4, bytes(4)
 STAMP_ORIGIN_AT, STAMP_INFO_AT, STAMP_INFO_END = 4, 8, 12
 ERROR_QUEUE_BYTES, ERROR_QUEUE_CONTROL_BYTES = 64, 512
 ROUTER_DROPPED = (errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EPROTO, errno.ENOPROTOOPT)
-MEMFD_NAME = 'snimirage'
+MEMFD_NAME = 'sni-spoofing-plus'
 
 def request_send_stamps(s):
     try:

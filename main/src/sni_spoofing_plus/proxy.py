@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+from .health import HealthyList, verify_route
 import copy, errno, os, select, signal, socket, struct, sys, threading, time
 from .log import EXIT_INTERRUPTED, LABEL_WIDTH, clock, datagram, die, gap, jlog, say, start_clock, ts
 from .net import CONNECTING, DecoyReached, check_reach, explain, mksock
@@ -143,6 +145,9 @@ class Relay:
         except Exception as e:
             self.failed(e)
         finally:
+            if (getattr(self.shared, 'health_list', None) and self.record.get('first_bytes')
+                    and 'reply_ms' not in self.record):
+                self.shared.health_list.invalidate(self.a.sni)
             self.record["bytes"] = self.total
             self.record["seconds"] = round(time.time() - self.started, 3)
             jlog(self.record)
@@ -356,6 +361,8 @@ class TcpProxy:
 
     def run(self):
         a, method = self.a, self.method
+        self.rotation = getattr(a, 'rotation', None)
+        self.template = copy.copy(a)
         check_reach(a.ip, a.port)
         if method.decoy:
             resolve_drop(a, None)
@@ -374,13 +381,45 @@ class TcpProxy:
         if method.proxy_hint:
             say('NOTE', method.proxy_hint, always=True)
         try:
-            self.serve()
+            with self.rotation.running(a.lport) if self.rotation else nullcontext():
+                self.serve()
         except KeyboardInterrupt:
             pass
         end_with_threads(f"{'END':<{LABEL_WIDTH}}proxy stopped, {self.count} connection(s) accepted\n\n")
 
+    def healthy_client(self, client, number, ip, pool, routes):
+        def probe(name):
+            key = ip, name
+            try:
+                if key not in routes:
+                    route = copy.copy(self.template)
+                    route.ip, route.sni = key
+                    resolve_drop(route, None)
+                    routes[key] = route, DecoyWatch()
+                route = routes[key][0]
+                route.health_list = pool
+                verify_route(route, self.method, self.rotation.check_host)
+            except (OSError, ValueError, SystemExit) as exc:
+                say('HEALTH', f"{ip} {name} skipped: {exc}", always=True)
+                return False
+            say('HEALTH', f"{ip} {name} TLS verified", always=True)
+            return True
+
+        try:
+            seconds = time.monotonic() - self.rotation.start
+            slot = int(seconds // (60 * self.rotation.config['sni']['minutes']))
+            name = pool.choose(slot, probe)
+            if name is None:
+                say('HEALTH', f"No verified SNI for {ip}. New connection declined.", always=True)
+                return
+            route, watch = routes[ip, name]
+            Relay(route, self.method, watch, client, number).run()
+        finally:
+            client.close()
+
     def serve(self):
-        watch = DecoyWatch()
+        pools = {}
+        routes = {(self.a.ip,self.a.sni): (self.a,DecoyWatch())}
         while True:
             try:
                 client = self.listener.accept()[0]
@@ -389,10 +428,34 @@ class TcpProxy:
                 time.sleep(ACCEPT_RETRY_WAIT)
                 continue
             self.count += 1
-            threading.Thread(target=Relay(self.a, self.method, watch, client, self.count).run, daemon=True).start()
+            key = (self.a.ip,self.a.sni)
+            if self.rotation:
+                key = (self.rotation.current('ip'), self.rotation.current('sni'))
+            if self.rotation and self.rotation.check_host:
+                ip = key[0]
+                if ip not in pools:
+                    pools[ip] = HealthyList(self.rotation.config['sni'])
+                threading.Thread(target=self.healthy_client,
+                                 args=(client,self.count,ip,pools[ip],routes),daemon=True).start()
+                continue
+            if key not in routes:
+                route = copy.copy(self.template)
+                route.ip, route.sni = key
+                if self.method.decoy:
+                    resolve_drop(route, None)
+                else:
+                    route.drop = NotUsed()
+                routes[key] = route, DecoyWatch()
+            route, watch = routes[key]
+            threading.Thread(target=Relay(route, self.method, watch, client, self.count).run, daemon=True).start()
 
 def cmd_proxy(a):
     method = METHODS[a.method]
+    if (getattr(a, 'rotation', None) and a.rotation.check_host
+            and a.method not in ('spoof-sni', 'spoof-sni-record', 'spoof-ClientHello')):
+        die('Healthy SNI needs an SNI decoy method', 'use spoof-sni')
+    if getattr(a,'rotation',None) and (method.datagram or method.plain_http):
+        die("rotation requires TCP TLS", "use spoof-sni")
     return (UdpRelay if method.datagram else TcpProxy)(a, method).run()
 
 class Flow:

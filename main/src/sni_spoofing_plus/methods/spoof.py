@@ -54,6 +54,8 @@ class SniDecoy(SwapDecoy):
             return self.send_unchanged(s, data)
         decoy, how = fake_sni_decoy(data, span, a.sni)
         if decoy is None:
+            if getattr(a, 'health_list', None):
+                raise OSError("decoy does not fit the TLS hello")
             say('NOTE', f"no same-length ClientHello for {a.sni} ({how}): continuing as spoof-tls")
             return self.send_shape(s, data, a, OtherHello())
         self.swap(s, data, a, span, decoy, how)

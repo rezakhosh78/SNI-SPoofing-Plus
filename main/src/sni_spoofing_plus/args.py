@@ -16,7 +16,7 @@ LONGEST_NAME = 253
 LONGEST_LABEL = 63
 OPTION_TEXT_INDENT = 14
 HANG = 6
-COMMAND_STARTS = ("snimirage ", "curl ")
+COMMAND_STARTS = ("sni-spoofing-plus ", "curl ")
 OPTION_AND_VALUE = re.compile(r"--?[\w-]+ (?!-)\S+")
 TWO_COLUMNS = re.compile(r"\S {2,}(?=\S)")
 HEX_PREFIX = "0x"
@@ -105,42 +105,44 @@ OLD_NAMES = {"spoof-hello": "spoof-ClientHello", "spoof-clienthello": "spoof-Cli
 
 OWN_BYTES = "your own bytes as --noise 'text' or --noise 0x5349502f322e300d0a"
 
-SEE_HELP = "every option and its default: ./snimirage help"
+SEE_HELP = "every option and its default: ./sni-spoofing-plus help"
 
-SEE_LIST = "see the list: ./snimirage list"
+SEE_LIST = "see the list: ./sni-spoofing-plus list"
 
 MAN_INDENT = 7
 GROUP_INDENT = 3
 BOLD = "1"
 
-SHORT = f"""snimirage - gets a TLS connection past name (SNI) censorship, without root
+SHORT = f"""SNI Spoofing Plus - TCP proxy with independent rotation timers
 
-usage: ./snimirage easy                                  asks for your link
-       ./snimirage test DOMAIN --ip IP                   tries the methods
-       ./snimirage auto DOMAIN --ip IP                   tests, then proxy
-       ./snimirage proxy --ip IP --method METHOD         starts the proxy
-       ./snimirage check DOMAIN --ip IP --method METHOD  one method, once
-       ./snimirage hops [DOMAIN] --ip IP                 the decoy TTL
-       ./snimirage list                                  the methods
-       ./snimirage help                                  the manual
-       ./snimirage version                               the version
+usage: ./sni-spoofing-plus easy  asks for your link
+       ./sni-spoofing-plus rotate [rotation.json]  TCP rotation wizard
+       ./sni-spoofing-plus test DOMAIN --ip IP  tries the methods
+       ./sni-spoofing-plus auto DOMAIN --ip IP  tests, then proxy
+       ./sni-spoofing-plus proxy --ip IP --method METHOD  starts the proxy
+       ./sni-spoofing-plus check DOMAIN --ip IP --method METHOD  one test
+       ./sni-spoofing-plus hops [DOMAIN] --ip IP  the decoy TTL
+       ./sni-spoofing-plus list  the methods
+       ./sni-spoofing-plus help  the manual
+       ./sni-spoofing-plus version  the version
 
 DOMAIN is the domain the firewall blocks.
 IP is an IPv4 address of its server or CDN.
-If ./snimirage does not start: chmod +x snimirage,
-or run it as python3 snimirage"""
+If ./sni-spoofing-plus does not start: chmod +x sni-spoofing-plus,
+or run it as python3 sni-spoofing-plus"""
 
 MAN_HEAD = f"""NAME
-       snimirage - gets TLS past name (SNI) censorship, without root
+       SNI Spoofing Plus - TCP proxy with independent rotation timers
 
 SYNOPSIS
-       snimirage easy [LINK]
-       snimirage test DOMAIN --ip IP [OPTIONS]
-       snimirage auto DOMAIN --ip IP [OPTIONS]
-       snimirage proxy --ip IP [--method METHOD] [OPTIONS]
-       snimirage check DOMAIN --ip IP [--method METHOD] [OPTIONS]
-       snimirage hops [DOMAIN] --ip IP
-       snimirage list | help | version
+       sni-spoofing-plus easy [LINK]
+       sni-spoofing-plus rotate [rotation.json] [OPTIONS]
+       sni-spoofing-plus test DOMAIN --ip IP [OPTIONS]
+       sni-spoofing-plus auto DOMAIN --ip IP [OPTIONS]
+       sni-spoofing-plus proxy --ip IP [--method METHOD] [OPTIONS]
+       sni-spoofing-plus check DOMAIN --ip IP [--method METHOD] [OPTIONS]
+       sni-spoofing-plus hops [DOMAIN] --ip IP
+       sni-spoofing-plus list | help | version
 
 DESCRIPTION
        A local proxy for Linux (Python 3, IPv4). It changes how the first bytes of a connection leave this machine, so a middlebox reads something different from what the server receives.
@@ -148,7 +150,8 @@ DESCRIPTION
        DOMAIN is the real domain, not on the whitelist. IP is an IPv4 address of its server or CDN.
 
 COMMANDS
-       easy [LINK]      asks for a vless, trojan or vmess link, tries the main methods, starts the proxy with the first that passes and prints the link to import. The file easy-mirage does the same
+       rotate [FILE]    creates or loads a TCP rotation profile (default rotation.json). Put the filename before proxy options. Each list uses a separate interval in minutes. Add --healthy-sni to check TLS before using a decoy.
+       easy [LINK]      asks for a vless, trojan or vmess link, tries the main methods, starts the proxy with the first that passes and prints the link to import. The file sni-spoofing-plus-easy does the same
        test DOMAIN      tries the methods against the real server and shows which ones pass
        auto DOMAIN      tests, stops at the first method that passes, starts the proxy with it
        proxy            listens on 127.0.0.1 and applies one method (--method) to every connection
@@ -163,7 +166,7 @@ OPTIONS
 
 MAN_METHODS = f"""
 METHODS
-       Every method, by group: snimirage list
+       Every method, by group: sni-spoofing-plus list
 
        Which to try first:
        A blocklist (the firewall blocks the name):
@@ -177,14 +180,14 @@ METHODS
 
 MAN_TAIL = f"""
 EXAMPLES
-       snimirage test your.domain --ip CDN_IP
-       snimirage test your.domain --ip CDN_IP --sni WHITELISTED_DOMAIN --quiet --log result.json
-       snimirage test your.domain --ip CDN_IP --sni WHITELISTED_DOMAIN --requests 20
-       snimirage check your.domain --ip CDN_IP --method spoof-ClientHello --sni WHITELISTED_DOMAIN
-       snimirage proxy --ip CDN_IP --method hide-record --lport 9000
-       snimirage proxy --ip CDN_IP --method spoof-ClientHello --sni WHITELISTED_DOMAIN --ttl 9
-       snimirage proxy --ip CDN_IP --port 80 --method host-abs
-       snimirage proxy --ip SERVER_IP --port 53 --method udp-dns
+       sni-spoofing-plus test your.domain --ip CDN_IP
+       sni-spoofing-plus test your.domain --ip CDN_IP --sni WHITELISTED_DOMAIN --quiet --log result.json
+       sni-spoofing-plus test your.domain --ip CDN_IP --sni WHITELISTED_DOMAIN --requests 20
+       sni-spoofing-plus check your.domain --ip CDN_IP --method spoof-ClientHello --sni WHITELISTED_DOMAIN
+       sni-spoofing-plus proxy --ip CDN_IP --method hide-record --lport 9000
+       sni-spoofing-plus proxy --ip CDN_IP --method spoof-ClientHello --sni WHITELISTED_DOMAIN --ttl 9
+       sni-spoofing-plus proxy --ip CDN_IP --port 80 --method host-abs
+       sni-spoofing-plus proxy --ip SERVER_IP --port 53 --method udp-dns
 
        Try a running proxy:
               curl --resolve your.domain:{DEFAULT['lport']}:127.0.0.1 https://your.domain:{DEFAULT['lport']}/
@@ -290,7 +293,7 @@ def read_noise(a, noise):
     if noise.lower().startswith(HEX_PREFIX):
         digits = noise[len(HEX_PREFIX):]
         if not re.fullmatch("([0-9a-fA-F]{2})*", digits):
-            die(f"--noise {noise!r} cannot be used: 0x must be followed by pairs of hex digits (0-9, a-f) and nothing else, no spaces", f"give {OWN_BYTES}; the built-in decoys are methods: --method noise-ssh, see ./snimirage list")
+            die(f"--noise {noise!r} cannot be used: 0x must be followed by pairs of hex digits (0-9, a-f) and nothing else, no spaces", f"give {OWN_BYTES}; the built-in decoys are methods: --method noise-ssh, see ./sni-spoofing-plus list")
         raw = bytes.fromhex(digits)
     else:
         try:
@@ -313,7 +316,7 @@ def listed(words):
 
 def wrong_mode_hint(command, arg, given):
     if command == "hops":
-        return "hops takes --ip, --port, --iface and --sni, and the domain to probe as its first word: ./snimirage hops DOMAIN --ip SERVER_IP"
+        return "hops takes --ip, --port, --iface and --sni, and the domain to probe as its first word: ./sni-spoofing-plus hops DOMAIN --ip SERVER_IP"
     if command == "check" and arg.name in NOT_WITH_CHECK:
         return "check runs one method once and starts no proxy: give the method with --method (default spoof-get)"
     if arg.name == "method":
@@ -326,7 +329,7 @@ def wrong_mode_hint(command, arg, given):
         noise = " --noise BYTES" if method.takes_noise and "noise" not in given else ""
         only = "" if command == "auto" and value not in AUTO_ORDER else f"To try only this one: --only {value}{noise}. "
         without = " Leave --noise out with it." if "noise" in given and not method.takes_noise else ""
-        return f"{command} picks the methods itself. {only}To run it once: ./snimirage check DOMAIN --ip IP --method {value}{noise}.{without}"
+        return f"{command} picks the methods itself. {only}To run it once: ./sni-spoofing-plus check DOMAIN --ip IP --method {value}{noise}.{without}"
     return f"it belongs to {listed(used_by(arg))}; {SEE_HELP}"
 
 def parse(argv):
@@ -334,20 +337,20 @@ def parse(argv):
     command = words.pop(0)
     if command not in COMMANDS:
         old_style = "=" in command and not command.startswith("-")
-        die(f"{command!r} is not a command", "the command comes first and options have two dashes, for example: ./snimirage test your.domain --ip CDN_IP" if old_style else "commands: proxy, test DOMAIN, auto DOMAIN, check DOMAIN, hops, list, help, version. For example: ./snimirage test your.domain --ip CDN_IP")
+        die(f"{command!r} is not a command", "the command comes first and options have two dashes, for example: ./sni-spoofing-plus test your.domain --ip CDN_IP" if old_style else "commands: rotate, easy, proxy, test DOMAIN, auto DOMAIN, check DOMAIN, hops, list, help, version. For example: ./sni-spoofing-plus test your.domain --ip CDN_IP")
     if command == "list":
         if words:
-            die(f"list takes no options and no name, got {' '.join(words)}", "write it alone: ./snimirage list")
+            die(f"list takes no options and no name, got {' '.join(words)}", "write it alone: ./sni-spoofing-plus list")
         return types.SimpleNamespace(cmd=command)
     name = ""
     if command in NAMED or command == "hops" and words and not words[0].startswith("--"):
         if not words or not words[0] or words[0].startswith("--"):
-            die(f"{command} needs the real name right after it" if command in NAMED else "the name after hops is empty", f"for example: ./snimirage {command} your.domain --ip CDN_IP")
+            die(f"{command} needs the real name right after it" if command in NAMED else "the name after hops is empty", f"for example: ./sni-spoofing-plus {command} your.domain --ip CDN_IP")
         name = words.pop(0)
         if name == "help":
-            die(f"'help' cannot be the name after {command}", "for the help text: ./snimirage help")
+            die(f"'help' cannot be the name after {command}", "for the help text: ./sni-spoofing-plus help")
         check_name(name, f"the name after {command}")
-    stray = f"the domain goes right after the command, and {name!r} is already there; options start with two dashes" if name else "the domain goes right after the command: ./snimirage hops DOMAIN --ip SERVER_IP" if command == "hops" else ""
+    stray = f"the domain goes right after the command, and {name!r} is already there; options start with two dashes" if name else "the domain goes right after the command: ./sni-spoofing-plus hops DOMAIN --ip SERVER_IP" if command == "hops" else ""
     given = read_options(words, stray)
     mode = "test" if command in NAMED else command
     a = types.SimpleNamespace(cmd=mode, auto=command == "auto", check=command == "check", test=name, decoy_hex="", noise_raw="", drop_measured=False, path_ttl=None, path_hops=None, path_firewall=None, ramp=False)
@@ -388,7 +391,7 @@ def parse(argv):
         die(f"--drop must be one of {', '.join(name for name, text in DROP_CHOICES)}, got {drop!r}")
     a.drop = DROPS[drop]()
     if a.drop.ramp and mode == "proxy":
-        die(f"--drop {drop} is found by testing, and the proxy alone cannot test", f"run: ./snimirage auto DOMAIN --ip IP --drop {drop}")
+        die(f"--drop {drop} is found by testing, and the proxy alone cannot test", f"run: ./sni-spoofing-plus auto DOMAIN --ip IP --drop {drop}")
     if "ttl" in given:
         if not a.drop.auto or a.drop.ramp:
             die(f"--ttl is given together with --drop {drop}", f"--ttl goes with --drop ttl or --drop {POST_TTL_BREAK_2}. Leave --ttl out to use --drop {drop}")
@@ -454,7 +457,7 @@ def validate(a):
         die(f"--only {a.only!r} has an empty word", "separate the methods and groups with single commas, for example --only plain,hide-record")
     bad = [word for word in wanted if not selected_by(word)]
     if bad:
-        die(f"--only: {', '.join(bad)} is not a method or a group", "methods and groups: ./snimirage list")
+        die(f"--only: {', '.join(bad)} is not a method or a group", "methods and groups: ./sni-spoofing-plus list")
     bad = [word for word in wanted if not any(m.test for m in selected_by(word))]
     if bad:
         die(f"--only: {', '.join(bad)} works in the proxy only and cannot be tested", f"leave it out of --only, and start the proxy with it to try it; {SEE_LIST}")

@@ -5,7 +5,7 @@ from .log import DIM, EXIT_BAD_USE, EXIT_FAILED, EXIT_INTERRUPTED, EXIT_OK, GREE
 from .proxy import LISTEN_ADDRESS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAVED = os.path.join(os.path.expanduser("~"), ".easy-mirage-link")
+SAVED = os.path.join(os.path.expanduser("~"), ".sni-spoofing-plus-easy-link")
 DECOY = "chatgpt.com"
 SPOOF_METHODS = ("spoof-ClientHello", "spoof-get")
 HIDE_METHODS = ("hide-record", "hide-split", "hide-urgent")
@@ -18,17 +18,17 @@ SPEED_CHUNK = 65536
 HOST_HEADER_TRANSPORTS = ("ws", "httpupgrade", "xhttp", "splithttp", "h2", "http")
 TLS_KINDS = ("tls", "reality")
 LISTENING, CONNECTION, PROBLEM = "LISTEN", "CONN", "ERROR"
-MARK = "(mirage)"
-LOG = "snimirage-log"
+MARK = "(sni-spoofing-plus)"
+LOG = "sni-spoofing-plus-log"
 RED = "31"
 NAME_SHAPE = r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?"
 PASTE_HINT = "copy the whole link from your app (vless://, trojan:// or vmess://)"
 USE_IP = "put the server or CDN IP in the link and keep the sni"
 NO_TLS = ("this link has no TLS, so there is nothing to hide", "use a TLS or REALITY link")
-USAGE = """easy-mirage - paste your config link, get a link that works
+USAGE = """sni-spoofing-plus-easy - paste your config link, get a link that works
 
-usage: python3 easy-mirage           asks for the link
-       python3 easy-mirage 'LINK'    uses this link"""
+usage: python3 sni-spoofing-plus-easy           asks for the link
+       python3 sni-spoofing-plus-easy 'LINK'    uses this link"""
 
 def is_ip(text):
     try:
@@ -150,7 +150,7 @@ class Easy:
                 if errors:
                     print(paint(RED, "not ok") + paint(DIM, f"  ({errors[0].split(': ', 1)[-1].split(' (')[0].strip()})"))
                     break
-            every = f"./snimirage auto {link.name} --ip {ip} --sni {decoy}" + (f" --port {link.port}" if port else "")
+            every = f"./sni-spoofing-plus auto {link.name} --ip {ip} --sni {decoy}" + (f" --port {link.port}" if port else "")
             print(f"\nnothing worked with {ip} and {decoy}. try another sni, or every method yourself:\n  {every}")
 
     def white(self):
@@ -197,7 +197,7 @@ class Easy:
 
     def attempt(self, words, link):
         env = dict(os.environ, PYTHONPATH=ROOT, PYTHONUNBUFFERED="1")
-        self.proc = subprocess.Popen([sys.executable, "-m", "snimirage"] + words, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        self.proc = subprocess.Popen([sys.executable, "-m", "sni_spoofing_plus"] + words, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
         started, count, problem, errors, self.own = False, 0, False, [], 0
         self.step("testing it against the server")
         try:

@@ -58,7 +58,7 @@ def proxy_arguments(method, drop, a):
 
 def start_proxy(args):
     from_source = os.path.basename(sys.argv[0]) == "__main__.py"
-    program = ["-m", "snimirage"] if from_source else [os.path.abspath(sys.argv[0])]
+    program = ["-m", "sni_spoofing_plus"] if from_source else [os.path.abspath(sys.argv[0])]
     os.execv(sys.executable, [sys.executable] + program + args)
 
 def block(title, text="", command="", color=BOLD_CYAN):
@@ -91,7 +91,7 @@ class TestRun:
     def run(self):
         a = self.a
         if not self.methods:
-            die(f"--only {a.only!r} matches no method that {'auto can use: it needs one that works in the proxy' if a.auto else 'test mode can run'}", "see the list: ./snimirage list")
+            die(f"--only {a.only!r} matches no method that {'auto can use: it needs one that works in the proxy' if a.auto else 'test mode can run'}", "see the list: ./sni-spoofing-plus list")
         if any(not m.plain_http for m in self.methods):
             check_reach(a.ip, a.port)
         if any(m.decoy for m in self.methods):
@@ -277,7 +277,7 @@ class TestRun:
         a = self.a
         best = usable[0]
         args = proxy_arguments(best, next((row.drop for row in self.rows if row.method is best and row.drop), None), a)
-        line = "./snimirage " + " ".join(shlex.quote(x) for x in args)
+        line = "./sni-spoofing-plus " + " ".join(shlex.quote(x) for x in args)
         if a.auto and not self.stopped:
             print()
             print(f"{best.name} passed. Starting the proxy with it: listening on 127.0.0.1:{a.lport}\nTo start it directly next time:  {line}\n", flush=True)

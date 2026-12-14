@@ -26,15 +26,18 @@ jobs:
       - name: Write the version into the tool
         env:
           VERSION: ${{ inputs.version }}
-        run: printf 'VERSION = "%s"\n' "$VERSION" > main/src/snimirage/__init__.py
+        run: printf 'VERSION = "%s"\n' "$VERSION" > main/src/sni_spoofing_plus/__init__.py
       - name: Build the single file
         working-directory: main
         run: sh build.sh
       - name: Self test
         working-directory: main
-        run: python3 selftest.py
+        run: |
+          python3 selftest.py
+          python3 test_rotation.py
+          python3 test_health.py --tls
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-        run: gh release create "v$VERSION" main/snimirage main/easy-mirage --title "snimirage $VERSION" --generate-notes
+        run: gh release create "v$VERSION" main/sni-spoofing-plus main/sni-spoofing-plus-easy --title "SNI Spoofing Plus $VERSION" --generate-notes
