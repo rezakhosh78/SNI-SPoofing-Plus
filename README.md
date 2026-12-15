@@ -120,7 +120,40 @@ Timers start when the proxy starts. A new connection uses the entry for the curr
 | 10 to under 15 minutes | 192.0.2.11 | a.example |
 | 15 to under 20 minutes | 192.0.2.11 | b.example |
 
-At minute 20 the cycle repeats. By default health checks are off. IP failover is not automatic. Startup requires a reachable first address. Rotation supports TCP over IPv4. UDP, QUIC, and REALITY are outside this mode.
+At minute 20 the cycle repeats. By default health checks are off. Without Healthy Connect IP, startup requires a reachable first address. Rotation supports TCP over IPv4. UDP, QUIC, and REALITY are outside this mode.
+
+## Healthy Connect IP and automatic failover
+
+Choose **y** at **Healthy Connect IP only + automatic failover?** or use this one-run switch on an existing profile.
+
+```sh
+./sni-spoofing-plus rotate rotation.json --healthy-ip
+```
+
+For persistent settings, replace the ip section in your profile with your own addresses following this example.
+
+```json
+{
+  "ip": {
+    "values": ["192.0.2.10", "192.0.2.11"],
+    "enabled": true,
+    "minutes": 5,
+    "healthy_only": true
+  }
+}
+```
+
+Use at least two IPv4 addresses for the same service and port. With healthy_only on, enabled controls scheduled changes. Set enabled to false for failover only. The last successful destination stays preferred until a failure or a scheduled change. To pin one address strictly, turn both options off.
+
+Checks run on new connections. The listener can start even if the first address is down. The proxy tries the selected TCP endpoint with a three-second connect timeout. If that fails before client data is sent, it skips the address for 30 seconds and tries the next candidate for the same request. Expired entries become eligible on a later turn. If all fail, the listener stays up for future requests. Path discovery and TLS verification can add time.
+
+TCP reachability alone cannot confirm TLS or application health. To require a verified SNI path as well, run the following command. An IP with no passing SNI is skipped for that request.
+
+```sh
+./sni-spoofing-plus rotate rotation.json --healthy-ip --healthy-sni
+```
+
+An established connection cannot move across IPs. After a midstream failure, the client must reconnect. The proxy never replays previously sent data.
 
 ## Healthy SNI only
 

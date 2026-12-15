@@ -41,6 +41,7 @@ def setup(path):
         enabled = len(values)>1 and input('Rotate? [Y/n] ').lower() != 'n'
         minutes = int(input('Minutes [5]: ') or 5) if enabled else 5
         config[key] = dict(values=values, enabled=enabled, minutes=minutes)
+    config['ip']['healthy_only'] = input('Healthy Connect IP only + automatic failover? [y/N] ').strip().lower() == 'y'
     if input('Rotate only healthy SNIs? [y/N] ').strip().lower() == 'y':
         config['sni']['healthy_only'] = True
         if not config['utls']:
@@ -71,6 +72,8 @@ def validate(config):
                 check_name(v, 'SNI')
             elif v not in PROFILES:
                 raise ValueError('Unknown uTLS profile: ' + v)
+    if type(config['ip'].get('healthy_only', False)) is not bool:
+        raise ValueError('ip.healthy_only must be true or false')
     section = config['sni']
     if type(section.get('healthy_only', False)) is not bool:
         raise ValueError('healthy_only must be true or false')
@@ -137,6 +140,7 @@ class Rotation:
         self.profiles = [] if not u else list(dict.fromkeys(u['values'] if u['enabled'] else u['values'][:1]))
         if u:
             self.outbound = json.loads((path.parent / self.config['outbound']).read_text())
+        self.healthy_ip = self.config['ip'].get('healthy_only', False)
         self.check_host = None
         if self.config['sni'].get('healthy_only'):
             self.check_host = (self.outbound['streamSettings']['tlsSettings']['serverName']
@@ -199,11 +203,16 @@ class Rotation:
 def command(argv, run):
     try:
         force = '--healthy-sni' in argv
-        argv = [arg for arg in argv if arg != '--healthy-sni']
+        force_ip = '--healthy-ip' in argv
+        argv = [arg for arg in argv if arg not in ('--healthy-sni','--healthy-ip')]
         path = Path(argv[0] if argv else 'rotation.json')
         if not path.exists():
             setup(path)
         rot = Rotation(path)
+        if force_ip:
+            rot.healthy_ip = True
+        if rot.healthy_ip:
+            print('Healthy Connect IP: ON | automatic TCP failover | retry after 30s', flush=True)
         if force and not rot.check_host:
             rot.check_host = (rot.outbound['streamSettings']['tlsSettings']['serverName']
                               if rot.config['utls'] else rot.config['sni'].get('check_host')

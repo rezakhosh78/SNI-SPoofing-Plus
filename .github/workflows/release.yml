@@ -36,6 +36,7 @@ jobs:
           python3 selftest.py
           python3 test_rotation.py
           python3 test_health.py --tls
+          python3 test_ip.py
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

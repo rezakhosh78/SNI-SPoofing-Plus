@@ -150,7 +150,7 @@ DESCRIPTION
        DOMAIN is the real domain, not on the whitelist. IP is an IPv4 address of its server or CDN.
 
 COMMANDS
-       rotate [FILE]    creates or loads a TCP rotation profile (default rotation.json). Put the filename before proxy options. Each list uses a separate interval in minutes. Add --healthy-sni to check TLS before using a decoy.
+       rotate [FILE]    creates or loads a TCP rotation profile (default rotation.json). Put the filename before proxy options. Each list uses a separate interval in minutes. Add --healthy-ip for TCP failover. Add --healthy-sni to check TLS before using a decoy.
        easy [LINK]      asks for a vless, trojan or vmess link, tries the main methods, starts the proxy with the first that passes and prints the link to import. The file sni-spoofing-plus-easy does the same
        test DOMAIN      tries the methods against the real server and shows which ones pass
        auto DOMAIN      tests, stops at the first method that passes, starts the proxy with it

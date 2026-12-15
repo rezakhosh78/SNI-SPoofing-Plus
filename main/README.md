@@ -44,3 +44,7 @@ The wizard creates the profile if missing. Use [rotation.example.json](rotation.
 ## Health tests
 
 Run `python3 test_health.py` for fallback, recovery, cache, and concurrency checks. With OpenSSL installed use `python3 test_health.py --tls` to also verify local certificate handling.
+
+## IP failover tests
+
+Run `python3 test_ip.py` to check the timers and exercise the built TCP proxy with loopback servers.

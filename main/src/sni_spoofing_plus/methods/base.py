@@ -53,7 +53,7 @@ class Method:
 
     def connect(self, ip, port, a):
         s = mksock()
-        s.settimeout(CONNECT_TIMEOUT)
+        s.settimeout(getattr(a, "connect_timeout", CONNECT_TIMEOUT))
         s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         try:
             self.prepare(s, ip, port, a)

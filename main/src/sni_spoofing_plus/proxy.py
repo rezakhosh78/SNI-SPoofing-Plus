@@ -1,5 +1,5 @@
 from contextlib import nullcontext
-from .health import HealthyList, verify_route
+from .health import HealthyList, verify_route, IPFailover
 import copy, errno, os, select, signal, socket, struct, sys, threading, time
 from .log import EXIT_INTERRUPTED, LABEL_WIDTH, clock, datagram, die, gap, jlog, say, start_clock, ts
 from .net import CONNECTING, DecoyReached, check_reach, explain, mksock
@@ -202,7 +202,8 @@ class Relay:
         self.record["first_bytes"] = len(first)
         self.stage = CONNECTING
         gap()
-        self.server = method.connect(a.ip, a.port, a)
+        if self.server is None:
+            self.server = method.connect(a.ip, a.port, a)
         self.connected = time.time()
         self.record["connect_ms"] = round(tcp_info(self.server, RTT) / 1000)
         method.show_connected(self.server, a.ip, a.port, a, self.connected - self.started)
@@ -363,8 +364,13 @@ class TcpProxy:
         a, method = self.a, self.method
         self.rotation = getattr(a, 'rotation', None)
         self.template = copy.copy(a)
-        check_reach(a.ip, a.port)
-        if method.decoy:
+        self.failover = IPFailover(self.rotation.config['ip']) if self.rotation and self.rotation.healthy_ip else None
+        if not self.failover:
+            check_reach(a.ip, a.port)
+        if self.failover:
+            self.ip_locks = {ip: threading.Lock() for ip in self.failover.ips}
+            self.ip_pools = {ip: HealthyList(self.rotation.config['sni']) for ip in self.failover.ips}
+        elif method.decoy:
             resolve_drop(a, None)
         else:
             a.drop = NotUsed()
@@ -387,16 +393,22 @@ class TcpProxy:
             pass
         end_with_threads(f"{'END':<{LABEL_WIDTH}}proxy stopped, {self.count} connection(s) accepted\n\n")
 
-    def healthy_client(self, client, number, ip, pool, routes):
+    def route_for(self, routes, ip, name):
+        key = ip, name
+        if key not in routes:
+            route = copy.copy(self.template)
+            route.ip, route.sni = key
+            if self.method.decoy:
+                resolve_drop(route, None)
+            else:
+                route.drop = NotUsed()
+            routes[key] = route, DecoyWatch()
+        return routes[key]
+
+    def checked_route(self, ip, pool, routes, seconds):
         def probe(name):
-            key = ip, name
             try:
-                if key not in routes:
-                    route = copy.copy(self.template)
-                    route.ip, route.sni = key
-                    resolve_drop(route, None)
-                    routes[key] = route, DecoyWatch()
-                route = routes[key][0]
+                route, _ = self.route_for(routes, ip, name)
                 route.health_list = pool
                 verify_route(route, self.method, self.rotation.check_host)
             except (OSError, ValueError, SystemExit) as exc:
@@ -405,21 +417,71 @@ class TcpProxy:
             say('HEALTH', f"{ip} {name} TLS verified", always=True)
             return True
 
+        slot = int(seconds // (60 * self.rotation.config['sni']['minutes']))
+        name = pool.choose(slot, probe)
+        return routes[ip, name] if name else None
+
+    def healthy_client(self, client, number, ip, pool, routes):
         try:
-            seconds = time.monotonic() - self.rotation.start
-            slot = int(seconds // (60 * self.rotation.config['sni']['minutes']))
-            name = pool.choose(slot, probe)
-            if name is None:
+            pair = self.checked_route(ip, pool, routes, time.monotonic()-self.rotation.start)
+            if not pair:
                 say('HEALTH', f"No verified SNI for {ip}. New connection declined.", always=True)
                 return
-            route, watch = routes[ip, name]
+            route, watch = pair
             Relay(route, self.method, watch, client, number).run()
+        finally:
+            client.close()
+
+    def ip_client(self, client, number, routes):
+        # Never retry client data. Only switch endpoints before sending it.
+        start_clock(conn=number)
+        elapsed = time.monotonic() - self.rotation.start
+        try:
+            for ip in self.failover.candidates(elapsed):
+                if not self.failover.available(ip):
+                    continue
+                try:
+                    with self.ip_locks[ip]:
+                        if not self.failover.available(ip):
+                            continue
+                        # Check reachability before path discovery or a batch of TLS probes.
+                        if not any(k[0] == ip for k in list(routes)):
+                            try:
+                                with mksock() as trial:
+                                    trial.settimeout(3)
+                                    trial.connect((ip, self.a.port))
+                            except OSError:
+                                self.failover.failed(ip)
+                                raise
+                        if self.rotation.check_host:
+                            pair = self.checked_route(ip, self.ip_pools[ip], routes, elapsed)
+                            if not pair:
+                                say('HEALTH', f'{ip}: no verified SNI, trying next IP', always=True)
+                                continue
+                        else:
+                            pair = self.route_for(routes, ip, self.rotation.current('sni'))
+                    route, watch = pair
+                    relay = Relay(route, self.method, watch, client, number)
+                    relay.a.connect_timeout = 3
+                    server = self.method.connect(ip, route.port, relay.a)
+                except (OSError, SystemExit, ValueError) as exc:
+                    self.failover.failed(ip)
+                    say('HEALTH', f'{ip} unavailable for 30s: {exc}', always=True)
+                    continue
+                with server:
+                    server.settimeout(CONNECT_TIMEOUT)
+                    relay.server = server
+                    self.failover.selected(ip, elapsed)
+                    say('HEALTH', f'Connect IP {ip} selected', always=True)
+                    relay.run()
+                return
+            say('HEALTH', 'No healthy Connect IP. Listener remains active.', always=True)
         finally:
             client.close()
 
     def serve(self):
         pools = {}
-        routes = {(self.a.ip,self.a.sni): (self.a,DecoyWatch())}
+        routes = {} if self.failover else {(self.a.ip,self.a.sni): (self.a,DecoyWatch())}
         while True:
             try:
                 client = self.listener.accept()[0]
@@ -428,6 +490,9 @@ class TcpProxy:
                 time.sleep(ACCEPT_RETRY_WAIT)
                 continue
             self.count += 1
+            if self.failover:
+                threading.Thread(target=self.ip_client, args=(client,self.count,routes), daemon=True).start()
+                continue
             key = (self.a.ip,self.a.sni)
             if self.rotation:
                 key = (self.rotation.current('ip'), self.rotation.current('sni'))
@@ -438,15 +503,7 @@ class TcpProxy:
                 threading.Thread(target=self.healthy_client,
                                  args=(client,self.count,ip,pools[ip],routes),daemon=True).start()
                 continue
-            if key not in routes:
-                route = copy.copy(self.template)
-                route.ip, route.sni = key
-                if self.method.decoy:
-                    resolve_drop(route, None)
-                else:
-                    route.drop = NotUsed()
-                routes[key] = route, DecoyWatch()
-            route, watch = routes[key]
+            route, watch = self.route_for(routes, *key)
             threading.Thread(target=Relay(route, self.method, watch, client, self.count).run, daemon=True).start()
 
 def cmd_proxy(a):

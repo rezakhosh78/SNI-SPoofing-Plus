@@ -73,3 +73,36 @@ class HealthyList:
     def invalidate(self, name):
         with self.lock:
             self.cache.pop(name, None)
+
+
+class IPFailover:
+    """Track failed TCP destinations independently from TLS decoy results."""
+    def __init__(self, section, now=time.monotonic):
+        self.ips = list(dict.fromkeys(section['values']))
+        self.period = section['minutes'] * 60 if section['enabled'] else None
+        self.now = now
+        self.lock = threading.Lock()
+        self.until = {}
+        self.slot = 0
+        self.index = 0
+
+    def candidates(self, elapsed):
+        slot = int(elapsed // self.period) if self.period else 0
+        with self.lock:
+            if slot > self.slot:
+                self.index = (self.index + slot - self.slot) % len(self.ips)
+                self.slot = slot
+            return self.ips[self.index:] + self.ips[:self.index]
+
+    def available(self, ip):
+        with self.lock:
+            return self.now() >= self.until.get(ip, 0)
+
+    def failed(self, ip):
+        with self.lock:
+            self.until[ip] = self.now() + 30
+
+    def selected(self, ip, elapsed):
+        with self.lock:
+            if not self.period or int(elapsed // self.period) == self.slot:
+                self.index = self.ips.index(ip)
